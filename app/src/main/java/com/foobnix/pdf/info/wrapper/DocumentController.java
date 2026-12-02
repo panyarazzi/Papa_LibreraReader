@@ -1851,15 +1851,15 @@ public abstract class DocumentController {
                         } else {
                             final int oldPage = Math.max(1, getCurentPageFirst1());
                             final int oldCount = Math.max(1, getPageCount());
-                            final float progress = oldPage / (float) oldCount;
+                            final float progress = Math.max(0f, Math.min(1f,
+                                    (oldPage - 1f) / Math.max(1, oldCount - 1)));
                             final String pageText = getBookmarkText();
                             final String location = getLocation();
                             applied = mupdf.applyReaderSettings(getBookWidth(), getBookHeight());
                             if (applied) {
                                 final int newCount = mupdf.getPageCount(
                                         getBookWidth(), getBookHeight(), BookCSS.get().fontSizeSp);
-                                final int near = Math.max(1, Math.min(newCount,
-                                        Math.round(progress * newCount)));
+                                final int near = 1 + Math.round(progress * Math.max(0, newCount - 1));
                                 restoredPage = findBookmarkPage(near, null, pageText, location);
                                 if (restoredPage <= 0) {
                                     restoredPage = near;
