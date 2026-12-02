@@ -1892,10 +1892,17 @@ public abstract class DocumentController {
             return;
         }
 
-        restartActivityNow();
+        if (openDocument == null) {
+            restartActivityNow();
+            return;
+        }
+
+        // Fixed-layout engines do not need a new document for reader chrome or paint settings.
+        // Their controllers already know how to invalidate and redraw the visible pages.
+        updateRendering();
     }
 
-    /** The full restart remains the fallback for settings outside Foliate's live layout. */
+    /** The full restart remains the explicit path for engine and document replacement. */
     private void restartActivityNow() {
         TTSEngine.get().stop();
         Safe.run(new Runnable() {
