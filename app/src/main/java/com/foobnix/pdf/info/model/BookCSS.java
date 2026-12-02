@@ -1015,6 +1015,11 @@ public class BookCSS {
 
     }
 
+    /** The reader's alignment, respecting the document-style choice just like its other rules. */
+    String textAlignRule() {
+        return important("text-align:" + getTextAlignConst(textAlign) + ";");
+    }
+
     public String toCssString(String path) {
         return generatedCss(path, true);
     }
@@ -1143,7 +1148,7 @@ public class BookCSS {
             }
             //always important
             builder.append(String.format("text-indent:%s !important;", em(textIndent)));
-            builder.append(String.format("text-align:%s;", getTextAlignConst(textAlign)));
+            builder.append(textAlignRule());
 
             if (isUrlFont(normalFont)) {
                 builder.append(fontRule("font-family:'my';", userFontWins));
