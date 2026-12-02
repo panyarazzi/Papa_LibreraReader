@@ -1774,47 +1774,71 @@ public abstract class DocumentController {
         }
     }
 
+    /**
+     * A deliberate restart, for changes which replace the document or reader mode. Settings
+     * dialogs use {@link #applyReaderSettings()} instead, so a paint or layout change does not
+     * destroy the document just because the older UI used restartActivity as its refresh hook.
+     */
     public void restartActivity() {
         if (activity.isFinishing()) {
             return;
         }
         saveAppState();
         TTSEngine.get().stop();
+        restartActivityNow();
+    }
 
-        // A Foliate reader can apply CSS and paginator changes to its existing WebView. Try that
-        // first on a worker: WebView bridge calls are deliberately forbidden on the UI thread.
-        // Settings which do not change the active Foliate layout still take the established
-        // Activity-restart path below.
-        final FoliateDocument foliate = FoliateDocument.current();
-        if (foliate != null) {
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    boolean applied = false;
-                    try {
-                        applied = foliate.applyReaderSettings();
-                    } catch (Throwable e) {
-                        LOG.e(e);
-                    }
-                    final boolean liveApplied = applied;
-                    new Handler(Looper.getMainLooper()).post(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (activity.isFinishing()) {
-                                return;
-                            }
-                            if (liveApplied) {
-                                updateRendering();
-                                return;
-                            }
-                            restartActivityNow();
-                        }
-                    });
-                }
-            }, "FoliateLiveSettings").start();
+    /**
+     * Applies settings to the open reader where its engine supports doing so. A Foliate document
+     * keeps its WebView and EPUB instance; conversion-time changes deliberately fall back through
+     * the normal open pipeline. Other engines retain the existing restart until their live
+     * document-update contracts have been verified.
+     */
+    public void applyReaderSettings() {
+        if (activity.isFinishing()) {
             return;
         }
-        restartActivityNow();
+        saveAppState();
+
+        final FoliateDocument foliate = FoliateDocument.current();
+        final File book = getCurrentBook();
+        if (foliate == null || book == null || !book.getPath().equals(foliate.getPath())) {
+            TTSEngine.get().stop();
+            restartActivityNow();
+            return;
+        }
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean applied = false;
+                try {
+                    if (!foliate.hasReaderSettingsChanged()) {
+                        // UI-only settings do not need to interrupt TTS or touch the WebView.
+                        applied = true;
+                    } else {
+                        TTSEngine.get().stop();
+                        applied = foliate.applyReaderSettings();
+                    }
+                } catch (Throwable e) {
+                    LOG.e(e);
+                }
+                final boolean liveApplied = applied;
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (activity.isFinishing()) {
+                            return;
+                        }
+                        if (liveApplied) {
+                            updateRendering();
+                            return;
+                        }
+                        restartActivityNow();
+                    }
+                });
+            }
+        }, "FoliateLiveSettings").start();
     }
 
     /** The full restart remains the fallback for settings outside Foliate's live layout. */

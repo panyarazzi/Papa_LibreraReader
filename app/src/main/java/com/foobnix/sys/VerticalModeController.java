@@ -937,12 +937,12 @@ public class VerticalModeController extends DocumentController {
         if (true) {
             AppState.get().isDayNotInvert = !AppState.get().isDayNotInvert;
             saveSettings();
-            restartActivity();
+            applyReaderSettings();
             return;
         }
         if (ExtUtils.isTextFomat(getCurrentBook().getPath())) {
             saveSettings();
-            restartActivity();
+            applyReaderSettings();
         } else {
             ctr.toggleNightMode();
         }

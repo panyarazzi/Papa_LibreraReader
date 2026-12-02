@@ -365,6 +365,21 @@ public class FoliateDocument extends AbstractCodecDocument {
     }
 
     /**
+     * Whether the active document can apply its current settings without replacing its renderer.
+     * False means the caller must take the safe reopen path; true with no changed keys is a
+     * successful no-op (for example, a toolbar or status-panel preference).
+     */
+    public synchronized boolean hasReaderSettingsChanged() {
+        final FoliateRenderer local = renderer;
+        if (!FoliateRenderer.canWait() || local == null || !local.isUsable()
+                || index == null || width <= 0 || height <= 0) {
+            return true;
+        }
+        return !readerStyleKey().equals(appliedStyleKey)
+                || !readerProcessingKey().equals(appliedProcessingKey);
+    }
+
+    /**
      * Apply this Profile's current CSS to the live renderer without reopening the EPUB.
      * Called from a worker thread when reader settings close.
      */

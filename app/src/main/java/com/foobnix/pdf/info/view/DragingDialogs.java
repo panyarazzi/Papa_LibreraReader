@@ -587,7 +587,7 @@ public class DragingDialogs {
 
                 if (AppState.get().textReplacementHash != hashNew) {
                     AppState.get().textReplacementHash = hashNew;
-                    controller.restartActivity();
+                    controller.applyReaderSettings();
                 }
             }
         });
@@ -4817,7 +4817,7 @@ public class DragingDialogs {
                         // The pages are made again turned: the strokes drawn on them first
                         controller.restartWithAnnotationsSaved();
                     } else {
-                        controller.restartActivity();
+                        controller.applyReaderSettings();
                     }
                 }
             }
@@ -5375,7 +5375,7 @@ public class DragingDialogs {
                     if (onRefresh != null) {
                         onRefresh.run();
                     }
-                    controller.restartActivity();
+                    controller.applyReaderSettings();
                 }
             }
         });
@@ -5440,7 +5440,7 @@ public class DragingDialogs {
                 brightness.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(final View v) {
                         AppState.get().isDayNotInvert = !AppState.get().isDayNotInvert;
-                        controller.restartActivity();
+                        controller.applyReaderSettings();
                     }
                 });
                 brightness.setImageResource(!AppState.get().isDayNotInvert ?
@@ -5491,7 +5491,7 @@ public class DragingDialogs {
                             if (onRefresh != null) {
                                 onRefresh.run();
                             }
-                            controller.restartActivity();
+                            controller.applyReaderSettings();
                         }
                         return true;
                     }, AppState.get().fullScreenMode);
@@ -6289,7 +6289,7 @@ public class DragingDialogs {
                     if (onRefresh != null) {
                         onRefresh.run();
                     }
-                    controller.restartActivity();
+                    controller.applyReaderSettings();
                 }
             }
         });
