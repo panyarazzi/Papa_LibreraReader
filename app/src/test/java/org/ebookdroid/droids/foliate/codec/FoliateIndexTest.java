@@ -70,6 +70,16 @@ public class FoliateIndexTest {
     }
 
     @Test
+    public void aDifferentPaginatorMarginIsADifferentLayoutKey() throws Exception {
+        final File book = write(folder.newFile("margins.epub"), 100);
+        final String narrow = FoliateIndex.key(book.getPath(), 1080, 2200, 55,
+                "css|paginator=20,20");
+        final String wide = FoliateIndex.key(book.getPath(), 1080, 2200, 55,
+                "css|paginator=40,20");
+        assertNotEquals("side margins change the pagination", narrow, wide);
+    }
+
+    @Test
     public void onlyTheBookCacheIsConverted() throws Exception {
         assertTrue(FoliateIndex.isConverted(new File(CacheZipUtils.CACHE_BOOK_DIR, "1.epub")));
         assertFalse(FoliateIndex.isConverted(folder.newFile("1.epub")));
