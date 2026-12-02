@@ -172,7 +172,7 @@ public class FoliateEngineDeviceTest {
     }
 
     @Test
-    public void ThaiTextSurvivesTheFoliateTextLayer() {
+    public void thaiTextSurvivesTheFoliateTextLayer() {
         final CodecDocument document = open(AppState.EPUB_ENGINE_FOLIATE);
         try {
             final int pages = document.getPageCount(PAGE_WIDTH, PAGE_HEIGHT, BookCSS.get().fontSizeSp);
