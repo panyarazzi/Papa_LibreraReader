@@ -78,6 +78,7 @@ import com.foobnix.pdf.info.Engines;
 import org.ebookdroid.BookType;
 import com.foobnix.pdf.info.model.AnnotationType;
 import com.foobnix.pdf.info.model.BookCSS;
+import com.foobnix.pdf.search.activity.PageImageState;
 import com.foobnix.pdf.info.model.OutlineLinkWrapper;
 import com.foobnix.pdf.info.view.AlertDialogs;
 import com.foobnix.pdf.info.view.Dialogs;
@@ -1825,7 +1826,7 @@ public abstract class DocumentController {
                                 return;
                             }
                             if (liveApplied) {
-                                updateRendering();
+                                refreshReaderSettings();
                                 return;
                             }
                             restartActivityNow();
@@ -1878,7 +1879,7 @@ public abstract class DocumentController {
                                 return;
                             }
                             if (liveApplied) {
-                                updateRendering();
+                                refreshReaderSettings();
                                 if (pageToRestore > 0) {
                                     onGoToPage(pageToRestore);
                                 }
@@ -1899,6 +1900,16 @@ public abstract class DocumentController {
 
         // Fixed-layout engines do not need a new document for reader chrome or paint settings.
         // Their controllers already know how to invalidate and redraw the visible pages.
+        refreshReaderSettings();
+    }
+
+    /**
+     * Invalidates page-derived image/text caches without recycling the open CodecDocument. The
+     * generation is part of the page-image cache key, so Glide cannot hand back a bitmap rendered
+     * with the previous layout or paint settings.
+     */
+    private void refreshReaderSettings() {
+        PageImageState.get().clearResouces();
         updateRendering();
     }
 
