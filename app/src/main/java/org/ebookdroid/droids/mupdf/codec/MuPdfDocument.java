@@ -7,6 +7,7 @@ import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.ext.CacheZipUtils;
 import com.foobnix.model.AppState;
+import com.foobnix.model.AppSP;
 import com.foobnix.pdf.info.ExtUtils;
 import com.foobnix.pdf.info.Engines;
 import com.foobnix.pdf.info.model.BookCSS;
@@ -46,6 +47,13 @@ public class MuPdfDocument extends AbstractCodecDocument {
     private boolean isEpub = false;
     private int pagesCount = -1;
     private String fname;
+    private String appliedCssKey;
+    private String appliedProcessingKey;
+    private int appliedFontSize;
+    private float appliedImageScale;
+    private boolean appliedImageScaleEnabled;
+    private int appliedAntiAlias;
+    private volatile boolean lastSettingsReflowed;
 
     public MuPdfDocument(final MuPdfContext context, final int format, final String fname, final String pwd) {
         super(context, openFile(format, fname, pwd, BookCSS.get()
@@ -53,6 +61,12 @@ public class MuPdfDocument extends AbstractCodecDocument {
         this.fname = fname;
         isEpub = ExtUtils.isTextFomat(fname);
         bookType = BookType.getByUri(fname);
+        appliedCssKey = BookCSS.get().toCssString(fname);
+        appliedProcessingKey = readerProcessingKey();
+        appliedFontSize = BookCSS.get().fontSizeSp;
+        appliedImageScale = BookCSS.get().imageScale;
+        appliedImageScaleEnabled = AppState.get().enableImageScale;
+        appliedAntiAlias = AppState.get().antiAliasLevel;
     }
 
     static void normalizeLinkTargetRect(final long docHandle, final int targetPage, final RectF targetRect,
@@ -85,6 +99,9 @@ public class MuPdfDocument extends AbstractCodecDocument {
     }
 
     native static int getPageInfo(long docHandle, int pageNumber, CodecPageInfo cpi);
+
+    private static native boolean updateCssInternal(long handle, String css, int useDocumentCss,
+                                                     float imageScale, int antiAlias, int imageScaleEnabled);
 
     // 'info:Title'
     // 'info:Author'
@@ -216,6 +233,93 @@ public class MuPdfDocument extends AbstractCodecDocument {
 
     public String getPath() {
         return fname;
+    }
+
+    public boolean isReflowableText() {
+        return isEpub;
+    }
+
+    private String readerProcessingKey() {
+        final AppState state = AppState.get();
+        final BookCSS css = BookCSS.get();
+        return state.isReferenceMode + "|" + state.isShowPageNumbers + "|"
+                + state.isShowFooterNotesInText + "|" + state.isBionicMode + "|"
+                + state.isEnableTextReplacement + "|" + state.textReplacementHash + "|"
+                + css.documentStyle + "|" + css.isAutoHypens + "|"
+                + AppSP.get().hypenLang + "|" + css.isEnableBBCode;
+    }
+
+    public synchronized boolean hasReaderSettingsChanged() {
+        if (!isEpub || isRecycled()) {
+            lastSettingsReflowed = false;
+            return false;
+        }
+        final boolean changed = !readerProcessingKey().equals(appliedProcessingKey)
+                || !BookCSS.get().toCssString(fname).equals(appliedCssKey)
+                || appliedFontSize != BookCSS.get().fontSizeSp
+                || Float.compare(appliedImageScale, BookCSS.get().imageScale) != 0
+                || appliedImageScaleEnabled != AppState.get().enableImageScale
+                || appliedAntiAlias != AppState.get().antiAliasLevel;
+        if (!changed) {
+            lastSettingsReflowed = false;
+        }
+        return changed;
+    }
+
+    public boolean wasLastSettingsReflowed() {
+        return lastSettingsReflowed;
+    }
+
+    public synchronized boolean applyReaderSettings(final int width, final int height) {
+        lastSettingsReflowed = false;
+        if (!isEpub || isRecycled() || !readerProcessingKey().equals(appliedProcessingKey)) {
+            return false;
+        }
+
+        final String nextCss = BookCSS.get().toCssString(fname);
+        final int nextFontSize = BookCSS.get().fontSizeSp;
+        final float nextImageScale = BookCSS.get().imageScale;
+        final boolean nextImageScaleEnabled = AppState.get().enableImageScale;
+        final int nextAntiAlias = AppState.get().antiAliasLevel;
+        final boolean cssChanged = !nextCss.equals(appliedCssKey);
+        final boolean imageScaleChanged = Float.compare(appliedImageScale, nextImageScale) != 0
+                || appliedImageScaleEnabled != nextImageScaleEnabled;
+        final boolean antiAliasChanged = appliedAntiAlias != nextAntiAlias;
+        final boolean layoutChanged = cssChanged || imageScaleChanged || appliedFontSize != nextFontSize;
+
+        if (cssChanged || imageScaleChanged || antiAliasChanged) {
+            TempHolder.lock.lock();
+            try {
+                if (isRecycled() || !updateCssInternal(documentHandle, cssChanged ? nextCss : null,
+                        BookCSS.get().documentStyle == BookCSS.STYLES_ONLY_USER ? 0 : 1,
+                        nextImageScale, nextAntiAlias, nextImageScaleEnabled ? 1 : 0)) {
+                    LOG.d("MUPDF! live CSS update failed", fname);
+                    return false;
+                }
+                if (cssChanged || imageScaleChanged) {
+                    pageCountCache = null;
+                }
+            } finally {
+                TempHolder.lock.unlock();
+            }
+        }
+
+        final int count = getPageCount(width, height, nextFontSize);
+        if (count <= 0 || !readerProcessingKey().equals(appliedProcessingKey)
+                || !nextCss.equals(BookCSS.get().toCssString(fname))
+                || nextFontSize != BookCSS.get().fontSizeSp) {
+            LOG.d("MUPDF! live layout failed or settings changed", fname, count);
+            return false;
+        }
+
+        appliedCssKey = nextCss;
+        appliedFontSize = nextFontSize;
+        appliedImageScale = nextImageScale;
+        appliedImageScaleEnabled = nextImageScaleEnabled;
+        appliedAntiAlias = nextAntiAlias;
+        lastSettingsReflowed = layoutChanged;
+        LOG.d("MUPDF! live settings applied", fname, count, "pages", "reflow", layoutChanged);
+        return true;
     }
 
     @Override public void setMeta(String key, String value) {
@@ -376,6 +480,8 @@ public class MuPdfDocument extends AbstractCodecDocument {
     private static native void abortInternal(long handle);
 
     @Override protected void freeDocument() {
+        appliedCssKey = null;
+        appliedProcessingKey = null;
         // A page still being opened or drawn would hold the lock for as long as it takes:
         // stopped first, the book closes at once
         abort();

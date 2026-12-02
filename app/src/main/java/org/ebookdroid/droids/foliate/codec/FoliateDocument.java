@@ -72,6 +72,7 @@ public class FoliateDocument extends AbstractCodecDocument {
 
     /** Conversion-time settings already baked into the EPUB opened by this document. */
     private volatile String appliedProcessingKey;
+    private volatile boolean lastSettingsRepaginated;
 
     /** The book the reader has open, for those who must read the pages it shows. */
     private static volatile FoliateDocument current;
@@ -375,8 +376,16 @@ public class FoliateDocument extends AbstractCodecDocument {
                 || index == null || width <= 0 || height <= 0) {
             return true;
         }
-        return !readerStyleKey().equals(appliedStyleKey)
+        final boolean changed = !readerStyleKey().equals(appliedStyleKey)
                 || !readerProcessingKey().equals(appliedProcessingKey);
+        if (!changed) {
+            lastSettingsRepaginated = false;
+        }
+        return changed;
+    }
+
+    public boolean wasLastSettingsRepaginated() {
+        return lastSettingsRepaginated;
     }
 
     /**
@@ -384,6 +393,7 @@ public class FoliateDocument extends AbstractCodecDocument {
      * Called from a worker thread when reader settings close.
      */
     public synchronized boolean applyReaderSettings() {
+        lastSettingsRepaginated = false;
         final FoliateRenderer local = renderer;
         if (!FoliateRenderer.canWait() || local == null || !local.isUsable()
                 || index == null || width <= 0 || height <= 0) {
@@ -462,6 +472,7 @@ public class FoliateDocument extends AbstractCodecDocument {
 
         appliedStyleKey = nextStyleKey;
         appliedProcessingKey = nextProcessingKey;
+        lastSettingsRepaginated = paginationChanged;
         LOG.d("FOLIATE! live styles applied", bookPath,
                 paginationChanged ? updated.getTotal() + " pages" : "without repagination");
         return true;

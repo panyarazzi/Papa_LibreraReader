@@ -3,6 +3,7 @@ package com.foobnix.pdf.info.wrapper;
 import android.content.pm.ApplicationInfo;
 import android.widget.TextView;
 import org.ebookdroid.droids.foliate.codec.FoliateDocument;
+import org.ebookdroid.droids.mupdf.codec.MuPdfDocument;
 import org.ebookdroid.droids.pdfium.codec.PdfiumAnnots;
 import org.ebookdroid.droids.pdfium.codec.PdfiumDocument;
 import org.ebookdroid.droids.djvu.codec.DjvuDocument;
@@ -76,6 +77,7 @@ import com.foobnix.pdf.info.AnnotationsFinder;
 import com.foobnix.pdf.info.Engines;
 import org.ebookdroid.BookType;
 import com.foobnix.pdf.info.model.AnnotationType;
+import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.info.model.OutlineLinkWrapper;
 import com.foobnix.pdf.info.view.AlertDialogs;
 import com.foobnix.pdf.info.view.Dialogs;
@@ -1800,45 +1802,100 @@ public abstract class DocumentController {
         }
         saveAppState();
 
-        final FoliateDocument foliate = FoliateDocument.current();
-        final File book = getCurrentBook();
-        if (foliate == null || book == null || !book.getPath().equals(foliate.getPath())) {
-            TTSEngine.get().stop();
-            restartActivityNow();
+        final CodecDocument openDocument = getCodecDocument();
+        if (openDocument instanceof FoliateDocument) {
+            final FoliateDocument foliate = (FoliateDocument) openDocument;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    boolean applied = false;
+                    try {
+                        if (!foliate.hasReaderSettingsChanged()) {
+                            applied = true;
+                        } else {
+                            TTSEngine.get().stop();
+                            applied = foliate.applyReaderSettings();
+                        }
+                    } catch (Throwable e) {
+                        LOG.e(e);
+                    }
+                    final boolean liveApplied = applied;
+                    new Handler(Looper.getMainLooper()).post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (activity.isFinishing()) {
+                                return;
+                            }
+                            if (liveApplied) {
+                                updateRendering();
+                                return;
+                            }
+                            restartActivityNow();
+                        }
+                    });
+                }
+            }, "FoliateLiveSettings").start();
             return;
         }
 
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                boolean applied = false;
-                try {
-                    if (!foliate.hasReaderSettingsChanged()) {
-                        // UI-only settings do not need to interrupt TTS or touch the WebView.
-                        applied = true;
-                    } else {
-                        TTSEngine.get().stop();
-                        applied = foliate.applyReaderSettings();
+        if (openDocument instanceof MuPdfDocument
+                && ((MuPdfDocument) openDocument).isReflowableText()) {
+            final MuPdfDocument mupdf = (MuPdfDocument) openDocument;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    boolean applied = false;
+                    int restoredPage = -1;
+                    try {
+                        if (!mupdf.hasReaderSettingsChanged()) {
+                            applied = true;
+                        } else {
+                            final int oldPage = Math.max(1, getCurentPageFirst1());
+                            final int oldCount = Math.max(1, getPageCount());
+                            final float progress = oldPage / (float) oldCount;
+                            final String pageText = getBookmarkText();
+                            final String location = getLocation();
+                            TTSEngine.get().stop();
+                            applied = mupdf.applyReaderSettings(getBookWidth(), getBookHeight());
+                            if (applied) {
+                                final int newCount = mupdf.getPageCount(
+                                        getBookWidth(), getBookHeight(), BookCSS.get().fontSizeSp);
+                                final int near = Math.max(1, Math.min(newCount,
+                                        Math.round(progress * newCount)));
+                                restoredPage = findBookmarkPage(near, null, pageText, location);
+                                if (restoredPage <= 0) {
+                                    restoredPage = near;
+                                }
+                            }
+                        }
+                    } catch (Throwable e) {
+                        LOG.e(e);
                     }
-                } catch (Throwable e) {
-                    LOG.e(e);
+                    final boolean liveApplied = applied;
+                    final int pageToRestore = restoredPage;
+                    new Handler(Looper.getMainLooper()).post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (activity.isFinishing()) {
+                                return;
+                            }
+                            if (liveApplied) {
+                                updateRendering();
+                                if (pageToRestore > 0) {
+                                    onGoToPage(pageToRestore);
+                                }
+                                return;
+                            }
+                            restartActivityNow();
+                        }
+                    });
                 }
-                final boolean liveApplied = applied;
-                new Handler(Looper.getMainLooper()).post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (activity.isFinishing()) {
-                            return;
-                        }
-                        if (liveApplied) {
-                            updateRendering();
-                            return;
-                        }
-                        restartActivityNow();
-                    }
-                });
-            }
-        }, "FoliateLiveSettings").start();
+            }, "MuPdfLiveSettings").start();
+            return;
+        }
+
+        TTSEngine.get().stop();
+        restartActivityNow();
     }
 
     /** The full restart remains the fallback for settings outside Foliate's live layout. */

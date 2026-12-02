@@ -267,6 +267,13 @@ public abstract class HorizontalModeController extends DocumentController {
             if (page >= 0) {
                 currentPage = Math.min(page, Math.max(0, pagesCount - 1));
             }
+        } else if (document instanceof org.ebookdroid.droids.mupdf.codec.MuPdfDocument
+                && ((org.ebookdroid.droids.mupdf.codec.MuPdfDocument) document).isReflowableText()) {
+            final int pages = document.getPageCount(imageWidth, imageHeight, BookCSS.get().fontSizeSp);
+            if (pages > 0) {
+                pagesCount = pages;
+            }
+            currentPage = Math.min(currentPage, Math.max(0, pagesCount - 1));
         }
         if (activity instanceof HorizontalViewActivity) {
             final Runnable reload = ((HorizontalViewActivity) activity).reloadDoc;

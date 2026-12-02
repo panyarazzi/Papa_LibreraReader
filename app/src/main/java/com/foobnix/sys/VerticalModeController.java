@@ -865,7 +865,25 @@ public class VerticalModeController extends DocumentController {
 
     @Override
     public void updateRendering() {
-
+        final CodecDocument document = getCodecDocument();
+        if (document instanceof org.ebookdroid.droids.foliate.codec.FoliateDocument) {
+            final org.ebookdroid.droids.foliate.codec.FoliateDocument foliate =
+                    (org.ebookdroid.droids.foliate.codec.FoliateDocument) document;
+            if (foliate.wasLastSettingsRepaginated()) {
+                ctr.getDocumentModel().initPages(ctr, null);
+                ctr.getDocumentController().updateMemorySettings();
+                final int page = foliate.getPositionedPage();
+                if (page >= 0) {
+                    ctr.getDocumentController().goToPage(page);
+                }
+                return;
+            }
+        } else if (document instanceof org.ebookdroid.droids.mupdf.codec.MuPdfDocument
+                && ((org.ebookdroid.droids.mupdf.codec.MuPdfDocument) document).wasLastSettingsReflowed()) {
+            ctr.getDocumentModel().initPages(ctr, null);
+            ctr.getDocumentController().updateMemorySettings();
+            return;
+        }
         ctr.getDocumentController().toggleRenderingEffects();
     }
 

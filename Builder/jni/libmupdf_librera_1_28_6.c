@@ -810,6 +810,50 @@ JNIEXPORT jint
     return res;
 }
 
+
+JNIEXPORT jboolean JNICALL
+Java_org_ebookdroid_droids_mupdf_codec_MuPdfDocument_updateCssInternal(JNIEnv* env,
+                                                                       jclass clazz,
+                                                                       jlong handle,
+                                                                       jstring jcss,
+                                                                       jint useDocumentCss,
+                                                                       jfloat imageScale,
+                                                                       jint antiAlias,
+                                                                       jint imageScaleEnabled)
+{
+    renderdocument_t* doc = (renderdocument_t*)(long)handle;
+    if (!doc || !doc->ctx || !doc->document) {
+        return JNI_FALSE;
+    }
+
+    const char* css = jcss ? (*env)->GetStringUTFChars(env, jcss, NULL) : NULL;
+    if (jcss && !css) {
+        return JNI_FALSE;
+    }
+
+    jint updated = JNI_TRUE;
+    fz_try(doc->ctx)
+    {
+        if (css) {
+            fz_set_user_css(doc->ctx, css);
+            fz_set_use_document_css(doc->ctx, useDocumentCss);
+        }
+        fz_set_aa_level(doc->ctx, antiAlias);
+        doc->ctx->image_scale = imageScale;
+        doc->ctx->is_image_scale = imageScaleEnabled;
+    }
+    fz_catch(doc->ctx)
+    {
+        fz_report_error(doc->ctx);
+        updated = JNI_FALSE;
+    }
+
+    if (css) {
+        (*env)->ReleaseStringUTFChars(env, jcss, css);
+    }
+    return updated;
+}
+
 static int fontSize = 0;
 JNIEXPORT jint
 
