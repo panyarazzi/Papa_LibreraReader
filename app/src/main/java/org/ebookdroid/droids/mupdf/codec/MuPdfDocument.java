@@ -254,16 +254,24 @@ public class MuPdfDocument extends AbstractCodecDocument {
     }
 
     public synchronized boolean hasReaderSettingsChanged() {
-        if (!isEpub || isRecycled()) {
+        if (isRecycled()) {
             lastSettingsReflowed = false;
             return false;
         }
-        final boolean changed = !readerProcessingKey().equals(appliedProcessingKey)
+        final boolean nativeOptionsChanged =
+                Float.compare(appliedImageScale, BookCSS.get().imageScale) != 0
+                        || appliedImageScaleEnabled != AppState.get().enableImageScale
+                        || appliedAntiAlias != AppState.get().antiAliasLevel;
+        if (!isEpub) {
+            if (!nativeOptionsChanged) {
+                lastSettingsReflowed = false;
+            }
+            return nativeOptionsChanged;
+        }
+        final boolean changed = nativeOptionsChanged
+                || !readerProcessingKey().equals(appliedProcessingKey)
                 || !BookCSS.get().toCssString(fname).equals(appliedCssKey)
-                || appliedFontSize != BookCSS.get().fontSizeSp
-                || Float.compare(appliedImageScale, BookCSS.get().imageScale) != 0
-                || appliedImageScaleEnabled != AppState.get().enableImageScale
-                || appliedAntiAlias != AppState.get().antiAliasLevel;
+                || appliedFontSize != BookCSS.get().fontSizeSp;
         if (!changed) {
             lastSettingsReflowed = false;
         }
@@ -276,15 +284,42 @@ public class MuPdfDocument extends AbstractCodecDocument {
 
     public synchronized boolean applyReaderSettings(final int width, final int height) {
         lastSettingsReflowed = false;
-        if (!isEpub || isRecycled() || !readerProcessingKey().equals(appliedProcessingKey)) {
+        if (isRecycled()) {
+            return false;
+        }
+
+        final float nextImageScale = BookCSS.get().imageScale;
+        final boolean nextImageScaleEnabled = AppState.get().enableImageScale;
+        final int nextAntiAlias = AppState.get().antiAliasLevel;
+        if (!isEpub) {
+            final boolean nativeOptionsChanged =
+                    Float.compare(appliedImageScale, nextImageScale) != 0
+                            || appliedImageScaleEnabled != nextImageScaleEnabled
+                            || appliedAntiAlias != nextAntiAlias;
+            if (nativeOptionsChanged) {
+                TempHolder.lock.lock();
+                try {
+                    if (isRecycled() || !updateCssInternal(documentHandle, null, 0,
+                            nextImageScale, nextAntiAlias, nextImageScaleEnabled ? 1 : 0)) {
+                        LOG.d("MUPDF! live render options update failed", fname);
+                        return false;
+                    }
+                } finally {
+                    TempHolder.lock.unlock();
+                }
+            }
+            appliedImageScale = nextImageScale;
+            appliedImageScaleEnabled = nextImageScaleEnabled;
+            appliedAntiAlias = nextAntiAlias;
+            return true;
+        }
+
+        if (!readerProcessingKey().equals(appliedProcessingKey)) {
             return false;
         }
 
         final String nextCss = BookCSS.get().toCssString(fname);
         final int nextFontSize = BookCSS.get().fontSizeSp;
-        final float nextImageScale = BookCSS.get().imageScale;
-        final boolean nextImageScaleEnabled = AppState.get().enableImageScale;
-        final int nextAntiAlias = AppState.get().antiAliasLevel;
         final boolean cssChanged = !nextCss.equals(appliedCssKey);
         final boolean imageScaleChanged = Float.compare(appliedImageScale, nextImageScale) != 0
                 || appliedImageScaleEnabled != nextImageScaleEnabled;

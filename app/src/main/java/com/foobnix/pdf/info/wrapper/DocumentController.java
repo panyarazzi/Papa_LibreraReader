@@ -1836,8 +1836,7 @@ public abstract class DocumentController {
             return;
         }
 
-        if (openDocument instanceof MuPdfDocument
-                && ((MuPdfDocument) openDocument).isReflowableText()) {
+        if (openDocument instanceof MuPdfDocument) {
             final MuPdfDocument mupdf = (MuPdfDocument) openDocument;
             new Thread(new Runnable() {
                 @Override
@@ -1847,6 +1846,8 @@ public abstract class DocumentController {
                     try {
                         if (!mupdf.hasReaderSettingsChanged()) {
                             applied = true;
+                        } else if (!mupdf.isReflowableText()) {
+                            applied = mupdf.applyReaderSettings(getBookWidth(), getBookHeight());
                         } else {
                             final int oldPage = Math.max(1, getCurentPageFirst1());
                             final int oldCount = Math.max(1, getPageCount());
