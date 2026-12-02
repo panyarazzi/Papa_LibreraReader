@@ -3,6 +3,7 @@ package org.ebookdroid.droids.foliate;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -91,6 +92,7 @@ public class FoliateEngineDeviceTest {
     private File file;
     private int engineBefore;
     private int fontBefore;
+    private int indentBefore;
     private boolean baseCssBefore;
 
     @Before
@@ -110,6 +112,7 @@ public class FoliateEngineDeviceTest {
 
         engineBefore = AppState.get().epubEngine;
         fontBefore = BookCSS.get().fontSizeSp;
+        indentBefore = BookCSS.get().textIndent;
         baseCssBefore = AppState.get().epubFoliateBaseCss;
 
         file = new File(context.getCacheDir(), "foliate-engine-test.epub");
@@ -125,6 +128,7 @@ public class FoliateEngineDeviceTest {
     public void tearDown() {
         AppState.get().epubEngine = engineBefore;
         BookCSS.get().fontSizeSp = fontBefore;
+        BookCSS.get().textIndent = indentBefore;
         AppState.get().epubFoliateBaseCss = baseCssBefore;
         if (file != null) {
             file.delete();
@@ -191,6 +195,27 @@ public class FoliateEngineDeviceTest {
             final long took = System.currentTimeMillis() - started;
             assertEquals("the same count on the second open", pages, again);
             assertTrue("and it came from the cache, took " + took + "ms", took < 3000);
+        } finally {
+            document.recycle();
+        }
+    }
+
+    @Test
+    public void liveIndentChangeKeepsTheOpenFoliateDocumentAndPassage() {
+        final FoliateDocument document = (FoliateDocument) open(AppState.EPUB_ENGINE_FOLIATE);
+        try {
+            document.getPageCount(PAGE_WIDTH, PAGE_HEIGHT, BookCSS.get().fontSizeSp);
+            final String before = document.getLocation(1);
+            assertNotNull("the current passage has a CFI", before);
+
+            BookCSS.get().textIndent += 5;
+            assertTrue("the changed indent is applied to the live renderer",
+                    document.applyReaderSettings());
+            assertSame("the same document remains open", document, FoliateDocument.current());
+
+            final String after = document.getLocation(1);
+            assertNotNull("the passage still has a CFI", after);
+            assertEquals("the same passage is retained", before, after);
         } finally {
             document.recycle();
         }

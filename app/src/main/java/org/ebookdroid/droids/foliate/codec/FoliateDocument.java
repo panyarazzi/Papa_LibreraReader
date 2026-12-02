@@ -341,7 +341,7 @@ public class FoliateDocument extends AbstractCodecDocument {
      * Apply this Profile's current CSS to the live renderer without reopening the EPUB.
      * Called from a worker thread when reader settings close.
      */
-    synchronized boolean applyReaderSettings() {
+    public synchronized boolean applyReaderSettings() {
         final FoliateRenderer local = renderer;
         if (!FoliateRenderer.canWait() || local == null || !local.isUsable()
                 || index == null || width <= 0 || height <= 0) {
@@ -374,6 +374,8 @@ public class FoliateDocument extends AbstractCodecDocument {
             }
             outline = null;
             readAhead.clear();
+            readAheadFrom.set(0);
+            readAheadStuck = false;
             positioned = -1;
             positionedChars = 0;
             if (cfi != null && !cfi.isEmpty()) {
