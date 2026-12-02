@@ -23,9 +23,9 @@ public final class EpubEngineMenu {
     private EpubEngineMenu() {
     }
 
-    /** The engine's name as the preference shows it: MuPDF is the default one. */
+    /** The engine's name as the preference shows it. */
     public static String name(final Context c, final int engine) {
-        return engine == AppState.EPUB_ENGINE_FOLIATE ? "HTML+JS" : c.getString(R.string.default_label);
+        return engine == AppState.EPUB_ENGINE_FOLIATE ? "HTML+JS" : "MuPDF";
     }
 
     /**
