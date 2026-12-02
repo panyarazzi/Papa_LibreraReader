@@ -361,11 +361,7 @@ public class FoliateDocument extends AbstractCodecDocument {
         return state.isReferenceMode + "|" + state.isShowPageNumbers + "|"
                 + state.isShowFooterNotesInText + "|" + state.isBionicMode + "|"
                 + state.isEnableTextReplacement + "|" + state.textReplacementHash + "|"
-                + state.isPreText + "|" + state.isLineBreaksText + "|"
-                + state.isLineTitleBoldText + "|" + state.isCharacterEncoding + "|"
-                + state.characterEncoding + "|" + state.enableImageScale + "|"
                 + bookCss.documentStyle + "|" + bookCss.isAutoHypens + "|"
-                + bookCss.isCapitalLetter + "|" + AppSP.get().isDouble + "|"
                 + AppSP.get().hypenLang + "|" + bookCss.isEnableBBCode;
     }
 

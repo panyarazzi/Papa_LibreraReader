@@ -1786,7 +1786,6 @@ public abstract class DocumentController {
             return;
         }
         saveAppState();
-        TTSEngine.get().stop();
         restartActivityNow();
     }
 
@@ -1813,7 +1812,6 @@ public abstract class DocumentController {
                         if (!foliate.hasReaderSettingsChanged()) {
                             applied = true;
                         } else {
-                            TTSEngine.get().stop();
                             applied = foliate.applyReaderSettings();
                         }
                     } catch (Throwable e) {
@@ -1855,7 +1853,6 @@ public abstract class DocumentController {
                             final float progress = oldPage / (float) oldCount;
                             final String pageText = getBookmarkText();
                             final String location = getLocation();
-                            TTSEngine.get().stop();
                             applied = mupdf.applyReaderSettings(getBookWidth(), getBookHeight());
                             if (applied) {
                                 final int newCount = mupdf.getPageCount(
@@ -1894,12 +1891,12 @@ public abstract class DocumentController {
             return;
         }
 
-        TTSEngine.get().stop();
         restartActivityNow();
     }
 
     /** The full restart remains the fallback for settings outside Foliate's live layout. */
     private void restartActivityNow() {
+        TTSEngine.get().stop();
         Safe.run(new Runnable() {
             @Override
             public void run() {
