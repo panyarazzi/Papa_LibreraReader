@@ -4,6 +4,8 @@ import android.content.pm.ApplicationInfo;
 import android.widget.TextView;
 import org.ebookdroid.droids.foliate.codec.FoliateDocument;
 import org.ebookdroid.droids.mupdf.codec.MuPdfDocument;
+import org.ebookdroid.droids.pdfium.codec.PdfiumDocument;
+import org.ebookdroid.BookType;
 import org.ebookdroid.droids.pdfium.codec.PdfiumAnnots;
 import org.ebookdroid.droids.pdfium.codec.PdfiumDocument;
 import org.ebookdroid.droids.djvu.codec.DjvuDocument;
@@ -1804,6 +1806,28 @@ public abstract class DocumentController {
         saveAppState();
 
         final CodecDocument openDocument = getCodecDocument();
+        final File currentBook = getCurrentBook();
+        if (openDocument instanceof FoliateDocument
+                && AppState.get().getEpubEngine() != AppState.EPUB_ENGINE_FOLIATE) {
+            restartActivityNow();
+            return;
+        }
+        if (openDocument instanceof MuPdfDocument) {
+            final MuPdfDocument mupdf = (MuPdfDocument) openDocument;
+            final boolean epubBook = currentBook != null && BookType.EPUB.is(currentBook.getPath());
+            if (mupdf.isReflowableText() && epubBook
+                    && AppState.get().getEpubEngine() != AppState.EPUB_ENGINE_MUPDF
+                    || !mupdf.isReflowableText()
+                    && AppState.get().getPdfEngine() != AppState.PDF_ENGINE_MUPDF) {
+                restartActivityNow();
+                return;
+            }
+        } else if (openDocument instanceof PdfiumDocument
+                && AppState.get().getPdfEngine() != AppState.PDF_ENGINE_PDFIUM) {
+            restartActivityNow();
+            return;
+        }
+
         if (openDocument instanceof FoliateDocument) {
             final FoliateDocument foliate = (FoliateDocument) openDocument;
             new Thread(new Runnable() {
