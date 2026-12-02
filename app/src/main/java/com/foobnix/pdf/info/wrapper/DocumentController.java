@@ -1775,19 +1775,47 @@ public abstract class DocumentController {
     }
 
     public void restartActivity() {
-        // A settings panel restarts the reader when it closes with a setting changed, and a
-        // reader being torn down closes its panels. By then the next reader is open on the shared
-        // document, and clearing it here leaves that reader on a recycled one, with no contents
-        // and no search, while its pages go on drawing from the copy they open for themselves.
         if (activity.isFinishing()) {
             return;
         }
-        //IMG.clearMemoryCache();
         saveAppState();
         TTSEngine.get().stop();
 
-        Safe.run(new Runnable() {
+        // A Foliate reader can apply CSS and paginator changes to its existing WebView. Try that
+        // first on a worker: WebView bridge calls are deliberately forbidden on the UI thread.
+        // Settings which do not change the active Foliate layout still take the established
+        // Activity-restart path below.
+        final FoliateDocument foliate = FoliateDocument.current();
+        if (foliate != null) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    boolean applied = false;
+                    try {
+                        applied = foliate.applyReaderSettings();
+                    } catch (Throwable e) {
+                        LOG.e(e);
+                    }
+                    final boolean liveApplied = applied;
+                    new Handler(Looper.getMainLooper()).post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (activity.isFinishing() || liveApplied) {
+                                return;
+                            }
+                            restartActivityNow();
+                        }
+                    });
+                }
+            }, "FoliateLiveSettings").start();
+            return;
+        }
+        restartActivityNow();
+    }
 
+    /** The full restart remains the fallback for settings outside Foliate's live layout. */
+    private void restartActivityNow() {
+        Safe.run(new Runnable() {
             @Override
             public void run() {
                 if (activity.isFinishing()) {
@@ -1795,7 +1823,6 @@ public abstract class DocumentController {
                 }
                 ImageExtractor.closeInBackground(ImageExtractor::clearCodeDocument);
                 activity.finish();
-                // The same book opened again for a setting - the font size - stays where it was
                 final Intent intent = activity.getIntent();
                 intent.putExtra(EXTRA_REOPENED, true);
                 activity.startActivity(intent);

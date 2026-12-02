@@ -61,9 +61,6 @@ public class FoliateDocument extends AbstractCodecDocument {
 
     private volatile FoliateIndex index;
 
-    /** The layout key the in-memory page index was built for. */
-    private volatile String indexKey;
-
     /** The book the reader has open, for those who must read the pages it shows. */
     private static volatile FoliateDocument current;
 
@@ -199,12 +196,8 @@ public class FoliateDocument extends AbstractCodecDocument {
             return index;
         }
 
-        final int[] paginator = FoliateCss.paginatorConfig();
-        // Paginator margins are outside CSS after @page is removed, but change page counts.
-        final String layoutCss = FoliateCss.before() + FoliateCss.after(bookPath)
-                + "|paginator=" + paginator[0] + "," + paginator[1];
         final String key = FoliateIndex.key(bookPath, pageW, pageH, FoliateCss.rootFontSizePx(),
-                layoutCss);
+                FoliateCss.before() + FoliateCss.after(bookPath));
         FoliateIndex loaded = FoliateIndex.load(key);
         if (loaded == null) {
             if (!local.resize(pageW, pageH)) {
@@ -226,7 +219,6 @@ public class FoliateDocument extends AbstractCodecDocument {
         width = pageW;
         height = pageH;
         index = loaded;
-        indexKey = key;
         // The pages read ahead were pages of the old layout
         readAhead.clear();
         // A re-columnised book is no longer on the page it was
@@ -324,58 +316,6 @@ public class FoliateDocument extends AbstractCodecDocument {
 
     FoliateRenderer getRenderer() {
         return renderer;
-    }
-
-    /**
-     * Apply this Profile's current CSS to the live renderer without reopening the EPUB.
-     * Called from a worker thread when reader settings close.
-     */
-    synchronized boolean applyReaderSettings() {
-        final FoliateRenderer local = renderer;
-        if (!FoliateRenderer.canWait() || local == null || !local.isUsable()
-                || index == null || width <= 0 || height <= 0) {
-            return false;
-        }
-
-        final int[] paginator = FoliateCss.paginatorConfig();
-        final String layoutCss = FoliateCss.before() + FoliateCss.after(bookPath)
-                + "|paginator=" + paginator[0] + "," + paginator[1];
-        final String nextKey = FoliateIndex.key(bookPath, width, height,
-                FoliateCss.rootFontSizePx(), layoutCss);
-        if (nextKey.equals(indexKey)) {
-            return false;
-        }
-
-        final String cfi = local.location();
-        if (!local.updateStyles()) {
-            LOG.d("FOLIATE! live style update failed", bookPath);
-            return false;
-        }
-
-        index = null;
-        final FoliateIndex updated = indexLocked(width, height);
-        if (updated == null) {
-            LOG.d("FOLIATE! live style pagination failed", bookPath);
-            return false;
-        }
-
-        outline = null;
-        readAhead.clear();
-        positioned = -1;
-        positionedChars = 0;
-        if (cfi != null && !cfi.isEmpty()) {
-            final double[] target = local.resolve(cfi);
-            if (target != null) {
-                final int page = updated.pageOf((int) target[0], target[1]);
-                final int chars = local.goTo((int) target[0], (float) target[1]);
-                if (page >= 0 && chars >= 0) {
-                    positioned = page;
-                    positionedChars = chars;
-                }
-            }
-        }
-        LOG.d("FOLIATE! live styles applied", bookPath, updated.getTotal(), "pages");
-        return true;
     }
 
     /** The absolute 0-based page a section and fraction land on; -1 while there is no index. */
@@ -788,7 +728,6 @@ public class FoliateDocument extends AbstractCodecDocument {
     protected void freeDocument() {
         disposeEngine();
         index = null;
-        indexKey = null;
         outline = null;
         readAhead.clear();
         LOG.d("FOLIATE! <<< recycle [document]", bookPath);
