@@ -1,8 +1,10 @@
 package org.ebookdroid.droids;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertSame;
 
 import android.content.Context;
 
@@ -19,6 +21,7 @@ import com.foobnix.sys.TempHolder;
 
 import org.ebookdroid.core.codec.AbstractCodecContext;
 import org.ebookdroid.core.codec.CodecDocument;
+import org.ebookdroid.droids.mupdf.codec.MuPdfDocument;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -55,6 +58,7 @@ public class EpubReconversionDeviceTest {
     private boolean hyphensBefore;
     private String langBefore;
     private int engineBefore;
+    private int indentBefore;
 
     /** A style change: what it is, how to make it, and how to undo it. */
     private static final class Change {
@@ -80,6 +84,7 @@ public class EpubReconversionDeviceTest {
         hyphensBefore = BookCSS.get().isAutoHypens;
         langBefore = AppSP.get().hypenLang;
         engineBefore = AppState.get().epubEngine;
+        indentBefore = BookCSS.get().textIndent;
         BookCSS.get().isAutoHypens = true;
         AppSP.get().hypenLang = "en";
         AppState.get().epubEngine = AppState.EPUB_ENGINE_MUPDF;
@@ -98,8 +103,35 @@ public class EpubReconversionDeviceTest {
         BookCSS.get().isAutoHypens = hyphensBefore;
         AppSP.get().hypenLang = langBefore;
         AppState.get().epubEngine = engineBefore;
+        BookCSS.get().textIndent = indentBefore;
         if (book != null) {
             book.delete();
+        }
+    }
+
+    @Test
+    public void mupdfAppliesCssToTheExistingNativeDocument() {
+        AppState.get().epubEngine = AppState.EPUB_ENGINE_MUPDF;
+        final CodecDocument opened = new EpubContext().openDocument(book.getPath(), "");
+        assertNotNull("MuPDF opened the EPUB", opened);
+        assertTrue("the selected engine is MuPDF", opened instanceof MuPdfDocument);
+        final MuPdfDocument document = (MuPdfDocument) opened;
+        try {
+            final int before = document.getPageCount(720, 1080, BookCSS.get().fontSizeSp);
+            assertTrue("the initial EPUB has pages", before > 0);
+
+            BookCSS.get().textIndent = indentBefore + 2;
+            assertTrue("the changed CSS is detected", document.hasReaderSettingsChanged());
+            assertTrue("the native document accepts the CSS update",
+                    document.applyReaderSettings(720, 1080));
+            assertSame("the open document instance is retained", opened, document);
+            assertFalse("the applied settings are now current", document.hasReaderSettingsChanged());
+            assertTrue("the updated EPUB still has pages",
+                    document.getPageCount(720, 1080, BookCSS.get().fontSizeSp) > 0);
+            assertTrue("a CSS change invalidates reflow layout", document.wasLastSettingsReflowed());
+        } finally {
+            document.recycle();
+            BookCSS.get().textIndent = indentBefore;
         }
     }
 
