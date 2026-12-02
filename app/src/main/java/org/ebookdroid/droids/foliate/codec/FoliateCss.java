@@ -173,10 +173,18 @@ public class FoliateCss {
             LOG.e(e);
             return overrides();
         }
-        if (css == null) {
+        return transform(css);
+    }
+
+    /**
+     * Translates the CSS BookCSS writes for MuPDF into the parts a browser can use.
+     * Kept separate so the cascade-sensitive rules can be regression-tested without a WebView.
+     */
+    static String transform(final String input) {
+        if (input == null) {
             return overrides();
         }
-        css = css.replace(FONT_SIZE_HACK, "");
+        String css = input.replace(FONT_SIZE_HACK, "");
         css = PAGE_RULE.matcher(css).replaceAll("");
         css = LINE_HEIGHT.matcher(css).replaceAll("$1$2$3");
         return withGenericFallback(rewriteFontUrls(css)) + overrides();
