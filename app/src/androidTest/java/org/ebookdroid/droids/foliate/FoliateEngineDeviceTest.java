@@ -141,7 +141,7 @@ public class FoliateEngineDeviceTest {
         AppState.get().epubEngine = AppState.EPUB_ENGINE_MUPDF;
         CodecDocument document = open();
         try {
-            assertFalse("MuPDF by default, got " + document, document instanceof FoliateDocument);
+            assertFalse("MuPDF when selected, got " + document, document instanceof FoliateDocument);
         } finally {
             document.recycle();
         }
