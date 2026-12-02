@@ -4,8 +4,6 @@ import android.content.pm.ApplicationInfo;
 import android.widget.TextView;
 import org.ebookdroid.droids.foliate.codec.FoliateDocument;
 import org.ebookdroid.droids.mupdf.codec.MuPdfDocument;
-import org.ebookdroid.droids.pdfium.codec.PdfiumDocument;
-import org.ebookdroid.BookType;
 import org.ebookdroid.droids.pdfium.codec.PdfiumAnnots;
 import org.ebookdroid.droids.pdfium.codec.PdfiumDocument;
 import org.ebookdroid.droids.djvu.codec.DjvuDocument;
@@ -81,7 +79,6 @@ import org.ebookdroid.BookType;
 import com.foobnix.pdf.info.model.AnnotationType;
 import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.search.activity.PageImageState;
-import com.foobnix.sys.ImageExtractor;
 import com.foobnix.pdf.info.model.OutlineLinkWrapper;
 import com.foobnix.pdf.info.view.AlertDialogs;
 import com.foobnix.pdf.info.view.Dialogs;
@@ -1815,10 +1812,10 @@ public abstract class DocumentController {
         if (openDocument instanceof MuPdfDocument) {
             final MuPdfDocument mupdf = (MuPdfDocument) openDocument;
             final boolean epubBook = currentBook != null && BookType.EPUB.is(currentBook.getPath());
-            if (mupdf.isReflowableText() && epubBook
-                    && AppState.get().getEpubEngine() != AppState.EPUB_ENGINE_MUPDF
-                    || !mupdf.isReflowableText()
-                    && AppState.get().getPdfEngine() != AppState.PDF_ENGINE_MUPDF) {
+            if ((mupdf.isReflowableText() && epubBook
+                    && AppState.get().getEpubEngine() != AppState.EPUB_ENGINE_MUPDF)
+                    || (!mupdf.isReflowableText()
+                    && AppState.get().getPdfEngine() != AppState.PDF_ENGINE_MUPDF)) {
                 restartActivityNow();
                 return;
             }
