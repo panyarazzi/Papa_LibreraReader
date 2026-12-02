@@ -54,7 +54,7 @@ public class FoliateCss {
                     + "background-origin|background-clip|border-color|border-top-color|border-right-color|"
                     + "border-bottom-color|border-left-color|outline-color|text-decoration-color|"
                     + "text-emphasis-color|caret-color|accent-color|fill|stroke|stop-color|flood-color|"
-                    + "lighting-color|box-shadow|text-shadow)\\s*:[^;{}]*(?=;|})");
+                    + "lighting-color|box-shadow|text-shadow|transform|transform-origin|filter|opacity)\\s*:[^;{}]*(?=;|})");
 
     /** `src:url('...')` as BookCSS writes it, with a bare filesystem path inside. */
     private static final Pattern FONT_URL = Pattern.compile("src:url\\('([^']*)'\\)");
@@ -188,7 +188,9 @@ public class FoliateCss {
         css = css.replace(FONT_SIZE_HACK, "");
         css = PAGE_RULE.matcher(css).replaceAll("");
         css = LINE_HEIGHT.matcher(css).replaceAll("$1$2$3");
-        return withGenericFallback(rewriteFontUrls(css)) + overrides();
+        final String mirror = AppState.get().isMirrorImage
+                ? "html{transform:scaleX(-1) !important;transform-origin:center center !important;}" : "";
+        return withGenericFallback(rewriteFontUrls(css)) + mirror + overrides();
     }
 
     /**

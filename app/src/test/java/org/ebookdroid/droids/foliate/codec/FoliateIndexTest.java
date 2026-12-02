@@ -82,11 +82,19 @@ public class FoliateIndexTest {
     @Test
     public void paintOnlyCssDoesNotChangeTheLayoutStyles() {
         final String styled = "body{color:#222;background-color:#fff;line-height:1.4;}"
-                + "p{font-family:serif;text-indent:1em;border-color:#ddd;}";
+                + "p{font-family:serif;text-indent:1em;border-color:#ddd;transform:scaleX(-1);}";
         final String recoloured = "body{color:#eee;background-color:#000;line-height:1.4;}"
-                + "p{font-family:serif;text-indent:1em;border-color:#aaa;}";
+                + "p{font-family:serif;text-indent:1em;border-color:#aaa;transform:scaleX(-1);}";
         assertEquals(FoliateCss.layoutStylesForTest(styled),
                 FoliateCss.layoutStylesForTest(recoloured));
+    }
+
+    @Test
+    public void hidingImagesRemainsALayoutChange() {
+        final String shown = "body{color:#222;}img{display:block;}";
+        final String hidden = "body{color:#222;}img{display:none !important;}";
+        assertNotEquals(FoliateCss.layoutStylesForTest(shown),
+                FoliateCss.layoutStylesForTest(hidden));
     }
 
     @Test

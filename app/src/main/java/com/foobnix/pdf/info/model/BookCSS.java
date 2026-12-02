@@ -1096,6 +1096,10 @@ public class BookCSS {
         builder.append("padding:0 !important;");
         builder.append("}");
 
+        if (!AppState.get().isShowImages) {
+            builder.append("img,svg,image{display:none !important;}");
+        }
+
         // In day mode the page is the page colour whatever the book paints under its words, as
         // it is at night in the night colours: a cover page set on black, say, is otherwise a
         // black sheet round the picture, in every theme.

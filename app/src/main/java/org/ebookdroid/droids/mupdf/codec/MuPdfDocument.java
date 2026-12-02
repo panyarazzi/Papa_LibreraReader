@@ -245,7 +245,11 @@ public class MuPdfDocument extends AbstractCodecDocument {
         return state.isReferenceMode + "|" + state.isShowPageNumbers + "|"
                 + state.isShowFooterNotesInText + "|" + state.isBionicMode + "|"
                 + state.isEnableTextReplacement + "|" + state.textReplacementHash + "|"
+                + state.isPreText + "|" + state.isLineBreaksText + "|"
+                + state.isLineTitleBoldText + "|" + state.isCharacterEncoding + "|"
+                + state.characterEncoding + "|" + state.enableImageScale + "|"
                 + css.documentStyle + "|" + css.isAutoHypens + "|"
+                + css.isCapitalLetter + "|" + AppSP.get().isDouble + "|"
                 + AppSP.get().hypenLang + "|" + css.isEnableBBCode;
     }
 
