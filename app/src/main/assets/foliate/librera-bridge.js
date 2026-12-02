@@ -868,6 +868,31 @@ const handlers = {
      * the iframe navigating to it and parsing it, `layout` the paginator columnising it,
      * `fonts` the wait for its web fonts, and `toc` landing on its contents entries.
      */
+    async updateStyles(cfg) {
+        const cfi = view && view.lastLocation && view.lastLocation.cfi
+            ? String(view.lastLocation.cfi) : ''
+        config = { ...config, ...cfg }
+        document.documentElement.style.background = config.background
+        document.body.style.background = config.background
+        const renderer = view.renderer
+        const dpr = window.devicePixelRatio || 1
+        const sides = Math.max(0, Math.min(30,
+            (config.sidesPx || 0) / cssScale(config) * dpr / 2 / config.width * 100))
+        renderer.setAttribute('gap', sides.toFixed(2) + '%')
+        renderer.setAttribute('margin', Math.round((config.bandPx || 0) / cssScale(config)) + 'px')
+        applyStyles()
+        await loadFonts()
+        await settle()
+        if (cfi) {
+            const target = view.resolveNavigation(cfi)
+            if (target) {
+                await landOn(target)
+                await painted()
+            }
+        }
+        return { updated: true }
+    },
+
     async index({ profile } = {}) {
         const renderer = view.renderer
         const count = view.book.sections.length

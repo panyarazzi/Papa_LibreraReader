@@ -376,6 +376,19 @@ class FoliateRenderer {
      *
      * @return the per-section page counts, or <code>null</code>
      */
+    boolean updateStyles() {
+        final String answer = call("updateStyles", config(), INDEX_TIMEOUT_MS);
+        if (answer == null) {
+            return false;
+        }
+        try {
+            return new JSONObject(answer).optBoolean("updated", false);
+        } catch (Throwable e) {
+            LOG.e(e);
+            return false;
+        }
+    }
+
     int[] index() {
         final String answer = call("index", new JSONObject(), INDEX_TIMEOUT_MS);
         if (answer == null) {
