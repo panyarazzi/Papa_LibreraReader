@@ -78,6 +78,8 @@ public class FoliateEngineDeviceTest {
 
     private static final String[] TITLES = {"Chapter One", "Chapter Two", "Chapter Three"};
 
+    private static final String THAI_PHRASE = "ภาษาไทยต้องแสดงผลต่อเนื่องและจัดแนวเต็มบรรทัดโดยไม่แยกสระหรือวรรณยุกต์";
+
     /** A phrase per chapter, each unique, so a page can be identified by its text. */
     private static final String[] PHRASES = {
             "The first chapter speaks of beginnings and of carefully numbered pages.",
@@ -157,8 +159,48 @@ public class FoliateEngineDeviceTest {
     }
 
     @Test
+    public void aNewProfileDefaultsToFoliateWithoutChangingThePdfEngine() {
+        final AppState freshProfile = new AppState();
+
+        assertEquals(AppState.EPUB_ENGINE_FOLIATE, freshProfile.epubEngine);
+        assertEquals(AppState.PDF_ENGINE_PDFIUM, freshProfile.pdfEngine);
+    }
+
+    @Test
     public void foliateIsAvailable() {
         assertTrue("a WebView is available", FoliateContext.isAvailable());
+    }
+
+    @Test
+    public void ThaiTextSurvivesTheFoliateTextLayer() {
+        final CodecDocument document = open(AppState.EPUB_ENGINE_FOLIATE);
+        try {
+            final int pages = document.getPageCount(PAGE_WIDTH, PAGE_HEIGHT, BookCSS.get().fontSizeSp);
+            final StringBuilder joined = new StringBuilder();
+            for (int i = 0; i < pages; i++) {
+                final CodecPage page = document.getPageInner(i);
+                assertNotNull("page " + i + " exists", page);
+                try {
+                    final TextWord[][] lines = page.getText();
+                    if (lines == null) {
+                        continue;
+                    }
+                    for (TextWord[] line : lines) {
+                        for (TextWord word : line) {
+                            if (word.w != null && !word.w.trim().isEmpty()) {
+                                joined.append(word.w.trim());
+                            }
+                        }
+                    }
+                } finally {
+                    page.recycle();
+                }
+            }
+            assertTrue("Thai text remains intact in the selectable text layer: " + joined,
+                    joined.toString().contains(THAI_PHRASE));
+        } finally {
+            document.recycle();
+        }
     }
 
     // ---------------------------------------------------------------- the page index
@@ -1155,7 +1197,11 @@ public class FoliateEngineDeviceTest {
                         // its page, so no two pages may start with the same words
                         .append("Paragraph ").append(p + 1).append(" of ").append(TITLES[i])
                         .append(".\n    ")
-                        .append(PHRASES[i]).append("\n    This is paragraph ").append(p + 1)
+                        .append(PHRASES[i]);
+                if (i == 0 && p == 0) {
+                    body.append("\n    <span lang=\"th\">").append(THAI_PHRASE).append("</span>");
+                }
+                body.append("\n    This is paragraph ").append(p + 1)
                         .append(" of the chapter,\n    written out at length so that the engine\n")
                         .append("    has something to paginate and some\u00ADthing un\u00ADcom\u00ADmon")
                         .append("\u00ADly long to measure.\n  </p>\n");
