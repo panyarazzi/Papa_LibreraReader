@@ -1800,7 +1800,11 @@ public abstract class DocumentController {
                     new Handler(Looper.getMainLooper()).post(new Runnable() {
                         @Override
                         public void run() {
-                            if (activity.isFinishing() || liveApplied) {
+                            if (activity.isFinishing()) {
+                                return;
+                            }
+                            if (liveApplied) {
+                                updateRendering();
                                 return;
                             }
                             restartActivityNow();

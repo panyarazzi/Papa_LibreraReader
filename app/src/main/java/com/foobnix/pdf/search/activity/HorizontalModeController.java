@@ -255,7 +255,25 @@ public abstract class HorizontalModeController extends DocumentController {
     }
 
     @Override public void updateRendering() {
-
+        final CodecDocument document = codeDocument;
+        if (document instanceof org.ebookdroid.droids.foliate.codec.FoliateDocument) {
+            final org.ebookdroid.droids.foliate.codec.FoliateDocument foliate =
+                    (org.ebookdroid.droids.foliate.codec.FoliateDocument) document;
+            final int pages = document.getPageCount(imageWidth, imageHeight, BookCSS.get().fontSizeSp);
+            if (pages > 0) {
+                pagesCount = pages;
+            }
+            final int page = foliate.getPositionedPage();
+            if (page >= 0) {
+                currentPage = Math.min(page, Math.max(0, pagesCount - 1));
+            }
+        }
+        if (activity instanceof HorizontalViewActivity) {
+            final Runnable reload = ((HorizontalViewActivity) activity).reloadDoc;
+            if (reload != null) {
+                reload.run();
+            }
+        }
     }
 
     @Override public void onScrollYPercent(float value) {

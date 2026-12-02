@@ -330,6 +330,11 @@ public class FoliateDocument extends AbstractCodecDocument {
         return renderer;
     }
 
+    /** The current page after a live re-pagination, or -1 when no CFI could be restored. */
+    public int getPositionedPage() {
+        return positioned;
+    }
+
     private String readerStyleKey() {
         final int[] paginator = FoliateCss.paginatorConfig();
         return FoliateCss.rootFontSizePx() + "|" + FoliateCss.before() + "|"
