@@ -42,11 +42,9 @@ import java.util.zip.ZipOutputStream;
  * Changing how a book looks must not convert it again.
  *
  * With hyphenation on, EpubContext rewrites the book with soft hyphens before an engine opens it
- * and keeps the result in the book cache, named after the settings the rewrite depends on. Every
- * style setting restarts the reader, which opens the book again; if a setting is part of that name
- * without the rewrite reading it, the whole book is converted again for nothing - seconds on a
- * long one in a debug build. This opens a book, then re-opens it after each style change the way
- * the restart does, and checks the same converted file is used.
+ * and keeps the result in the book cache, named after the settings the rewrite depends on. The
+ * style-change cases deliberately reopen the document to exercise the safe fallback path, then
+ * check that a CSS-only change reuses the same converted file instead of rewriting a long book.
  */
 @RunWith(AndroidJUnit4.class)
 public class EpubReconversionDeviceTest {
