@@ -47,6 +47,15 @@ public class FoliateCss {
     /** `@page { ... }` - the paginator gets the margins instead. */
     private static final Pattern PAGE_RULE = Pattern.compile("@page\\s*\\{[^}]*\\}");
 
+    /** Declarations which change pixels, but not line breaks, page geometry or page count. */
+    private static final Pattern PAINT_DECLARATION = Pattern.compile(
+            "(?i)(^|[;{])\\s*(?:color|background|background-color|background-image|"
+                    + "background-position|background-repeat|background-size|background-attachment|"
+                    + "background-origin|background-clip|border-color|border-top-color|border-right-color|"
+                    + "border-bottom-color|border-left-color|outline-color|text-decoration-color|"
+                    + "text-emphasis-color|caret-color|accent-color|fill|stroke|stop-color|flood-color|"
+                    + "lighting-color|box-shadow|text-shadow)\\s*:[^;{}]*(?=;|})");
+
     /** `src:url('...')` as BookCSS writes it, with a bare filesystem path inside. */
     private static final Pattern FONT_URL = Pattern.compile("src:url\\('([^']*)'\\)");
 
@@ -180,6 +189,22 @@ public class FoliateCss {
         css = PAGE_RULE.matcher(css).replaceAll("");
         css = LINE_HEIGHT.matcher(css).replaceAll("$1$2$3");
         return withGenericFallback(rewriteFontUrls(css)) + overrides();
+    }
+
+    /**
+     * CSS which can alter the shape or number of pages. Paint-only declarations are removed so a
+     * colour change does not invalidate FoliateIndex and trigger a needless full-book pagination.
+     */
+    static String layoutAfter(final String bookPath) {
+        return layoutStylesForTest(after(bookPath));
+    }
+
+    static String layoutStylesForTest(final String css) {
+        return PAINT_DECLARATION.matcher(css == null ? "" : css).replaceAll("$1");
+    }
+
+    static String layoutBefore() {
+        return PAINT_DECLARATION.matcher(before()).replaceAll("$1");
     }
 
     /** Gives each of MuPDF's built-in font names the generic family that looks most like it. */

@@ -5,6 +5,9 @@ import com.foobnix.android.utils.Dips;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.android.utils.TxtUtils;
 import com.foobnix.LibreraApp;
+import com.foobnix.model.AppSP;
+import com.foobnix.model.AppState;
+import com.foobnix.pdf.info.model.BookCSS;
 
 import org.ebookdroid.BookType;
 import org.ebookdroid.core.codec.AbstractCodecDocument;
@@ -66,6 +69,9 @@ public class FoliateDocument extends AbstractCodecDocument {
 
     /** The full reader-style key last sent to the live renderer, including non-layout colours. */
     private volatile String appliedStyleKey;
+
+    /** Conversion-time settings already baked into the EPUB opened by this document. */
+    private volatile String appliedProcessingKey;
 
     /** The book the reader has open, for those who must read the pages it shows. */
     private static volatile FoliateDocument current;
@@ -155,6 +161,7 @@ public class FoliateDocument extends AbstractCodecDocument {
         height = Dips.screenHeight();
         current = this;
         appliedStyleKey = readerStyleKey();
+        appliedProcessingKey = readerProcessingKey();
         LOG.d("FOLIATE! >>> open [document]", bookPath, count, "sections");
         return true;
     }
@@ -204,8 +211,8 @@ public class FoliateDocument extends AbstractCodecDocument {
         }
 
         final int[] paginator = FoliateCss.paginatorConfig();
-        // Paginator margins are outside CSS after @page is removed, but change page counts.
-        final String layoutCss = FoliateCss.before() + FoliateCss.after(bookPath)
+        // Paint declarations do not affect the page index; only layout-affecting CSS belongs here.
+        final String layoutCss = FoliateCss.layoutBefore() + FoliateCss.layoutAfter(bookPath)
                 + "|paginator=" + paginator[0] + "," + paginator[1];
         final String key = FoliateIndex.key(bookPath, pageW, pageH, FoliateCss.rootFontSizePx(),
                 layoutCss);
@@ -343,6 +350,21 @@ public class FoliateDocument extends AbstractCodecDocument {
     }
 
     /**
+     * Settings which are applied while the EPUB is converted, and therefore cannot be changed by
+     * sending CSS to the already-open WebView. EpubContext uses these values to choose its
+     * converted-book cache; a difference requires reopening through that pipeline.
+     */
+    private String readerProcessingKey() {
+        final AppState state = AppState.get();
+        final BookCSS bookCss = BookCSS.get();
+        return state.isReferenceMode + "|" + state.isShowPageNumbers + "|"
+                + state.isShowFooterNotesInText + "|" + state.isBionicMode + "|"
+                + state.isEnableTextReplacement + "|" + state.textReplacementHash + "|"
+                + bookCss.documentStyle + "|" + bookCss.isAutoHypens + "|"
+                + AppSP.get().hypenLang + "|" + bookCss.isEnableBBCode;
+    }
+
+    /**
      * Apply this Profile's current CSS to the live renderer without reopening the EPUB.
      * Called from a worker thread when reader settings close.
      */
@@ -353,19 +375,43 @@ public class FoliateDocument extends AbstractCodecDocument {
             return false;
         }
 
-        final String nextStyleKey = readerStyleKey();
-        if (nextStyleKey.equals(appliedStyleKey)) {
+        // Text replacement, hyphenation, reference markup and the other conversion-time choices
+        // are baked into EpubContext's converted EPUB. A CSS update cannot safely substitute for
+        // running that pipeline again.
+        final String nextProcessingKey = readerProcessingKey();
+        if (!nextProcessingKey.equals(appliedProcessingKey)) {
+            LOG.d("FOLIATE! live update needs EPUB reprocessing", bookPath);
             return false;
         }
+
+        final String nextStyleKey = readerStyleKey();
+        if (nextStyleKey.equals(appliedStyleKey)) {
+            // The settings dialog may have changed only reader chrome or another UI preference.
+            // That is a successful no-op, not a reason to destroy and reopen the document.
+            return true;
+        }
+
         final int[] paginator = FoliateCss.paginatorConfig();
-        final String layoutCss = FoliateCss.before() + FoliateCss.after(bookPath)
+        final String layoutCss = FoliateCss.layoutBefore() + FoliateCss.layoutAfter(bookPath)
                 + "|paginator=" + paginator[0] + "," + paginator[1];
         final String nextIndexKey = FoliateIndex.key(bookPath, width, height,
                 FoliateCss.rootFontSizePx(), layoutCss);
         final boolean paginationChanged = !nextIndexKey.equals(indexKey);
         final String cfi = local.location();
+        if (paginationChanged && (cfi == null || cfi.isEmpty())) {
+            LOG.d("FOLIATE! live update has no recoverable CFI", bookPath);
+            return false;
+        }
         if (!local.updateStyles()) {
             LOG.d("FOLIATE! live style update failed", bookPath);
+            return false;
+        }
+
+        // Do not commit a mixed snapshot if another setting was changed while the WebView was
+        // applying this one. The caller will reopen against the latest, persisted Profile.
+        if (!nextStyleKey.equals(readerStyleKey())
+                || !nextProcessingKey.equals(readerProcessingKey())) {
+            LOG.d("FOLIATE! settings changed during live update", bookPath);
             return false;
         }
 
@@ -383,19 +429,24 @@ public class FoliateDocument extends AbstractCodecDocument {
             readAheadStuck = false;
             positioned = -1;
             positionedChars = 0;
-            if (cfi != null && !cfi.isEmpty()) {
-                final double[] target = local.resolve(cfi);
-                if (target != null) {
-                    final int page = updated.pageOf((int) target[0], target[1]);
-                    final int chars = local.goTo((int) target[0], (float) target[1]);
-                    if (page >= 0 && chars >= 0) {
-                        positioned = page;
-                        positionedChars = chars;
-                    }
-                }
+
+            final double[] target = local.resolve(cfi);
+            if (target == null) {
+                LOG.d("FOLIATE! live update could not resolve CFI", bookPath, cfi);
+                return false;
             }
+            final int page = updated.pageOf((int) target[0], target[1]);
+            final int chars = local.goTo((int) target[0], (float) target[1]);
+            if (page < 0 || chars < 0) {
+                LOG.d("FOLIATE! live update could not restore CFI", bookPath, cfi, page, chars);
+                return false;
+            }
+            positioned = page;
+            positionedChars = chars;
         }
+
         appliedStyleKey = nextStyleKey;
+        appliedProcessingKey = nextProcessingKey;
         LOG.d("FOLIATE! live styles applied", bookPath,
                 paginationChanged ? updated.getTotal() + " pages" : "without repagination");
         return true;
@@ -813,6 +864,7 @@ public class FoliateDocument extends AbstractCodecDocument {
         index = null;
         indexKey = null;
         appliedStyleKey = null;
+        appliedProcessingKey = null;
         outline = null;
         readAhead.clear();
         LOG.d("FOLIATE! <<< recycle [document]", bookPath);

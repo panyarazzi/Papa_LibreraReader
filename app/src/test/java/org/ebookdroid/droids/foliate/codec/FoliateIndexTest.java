@@ -80,6 +80,24 @@ public class FoliateIndexTest {
     }
 
     @Test
+    public void paintOnlyCssDoesNotChangeTheLayoutStyles() {
+        final String styled = "body{color:#222;background-color:#fff;line-height:1.4;}"
+                + "p{font-family:serif;text-indent:1em;border-color:#ddd;}";
+        final String recoloured = "body{color:#eee;background-color:#000;line-height:1.4;}"
+                + "p{font-family:serif;text-indent:1em;border-color:#aaa;}";
+        assertEquals(FoliateCss.layoutStylesForTest(styled),
+                FoliateCss.layoutStylesForTest(recoloured));
+    }
+
+    @Test
+    public void layoutCssStillTracksFontAndParagraphGeometry() {
+        final String normal = "p{font-family:serif;text-indent:1em;line-height:1.4;}";
+        final String largerIndent = "p{font-family:serif;text-indent:2em;line-height:1.4;}";
+        assertNotEquals(FoliateCss.layoutStylesForTest(normal),
+                FoliateCss.layoutStylesForTest(largerIndent));
+    }
+
+    @Test
     public void onlyTheBookCacheIsConverted() throws Exception {
         assertTrue(FoliateIndex.isConverted(new File(CacheZipUtils.CACHE_BOOK_DIR, "1.epub")));
         assertFalse(FoliateIndex.isConverted(folder.newFile("1.epub")));
