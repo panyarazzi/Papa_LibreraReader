@@ -228,6 +228,14 @@ public class ImageExtractor {
 
     }
 
+    /** Updates the cached count when the same live document has been re-paginated. */
+    public static synchronized void updateCachedPageCount(final CodecDocument document, final int count) {
+        if (document != null && document == codeCache && !document.isRecycled() && count > 0) {
+            pageCount = count;
+            LOG.d("ImageExtractor live page count", count, pathCache);
+        }
+    }
+
     public static void init(CodecDocument codec, String path) {
         clearCodeDocument();
         codeCache = codec;

@@ -79,6 +79,7 @@ import org.ebookdroid.BookType;
 import com.foobnix.pdf.info.model.AnnotationType;
 import com.foobnix.pdf.info.model.BookCSS;
 import com.foobnix.pdf.search.activity.PageImageState;
+import com.foobnix.sys.ImageExtractor;
 import com.foobnix.pdf.info.model.OutlineLinkWrapper;
 import com.foobnix.pdf.info.view.AlertDialogs;
 import com.foobnix.pdf.info.view.Dialogs;
@@ -1815,6 +1816,11 @@ public abstract class DocumentController {
                         } else {
                             applied = foliate.applyReaderSettings();
                         }
+                        if (applied) {
+                            final int livePages = foliate.getPageCount(
+                                    getBookWidth(), getBookHeight(), BookCSS.get().fontSizeSp);
+                            ImageExtractor.updateCachedPageCount(foliate, livePages);
+                        }
                     } catch (Throwable e) {
                         LOG.e(e);
                     }
@@ -1860,6 +1866,7 @@ public abstract class DocumentController {
                             if (applied) {
                                 final int newCount = mupdf.getPageCount(
                                         getBookWidth(), getBookHeight(), BookCSS.get().fontSizeSp);
+                                ImageExtractor.updateCachedPageCount(mupdf, newCount);
                                 final int near = 1 + Math.round(progress * Math.max(0, newCount - 1));
                                 restoredPage = findBookmarkPage(near, null, pageText, location);
                                 if (restoredPage <= 0) {
