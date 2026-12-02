@@ -510,13 +510,13 @@ public class AppState {
     public int pdfEngine = PDF_ENGINE_PDFIUM;
     /**
      * The engine a reflowable book is laid out, rendered and read with: {@link #EPUB_ENGINE_MUPDF}
-     * (the default) or {@link #EPUB_ENGINE_FOLIATE}, which paginates it in a WebView with
+     * or {@link #EPUB_ENGINE_FOLIATE} (the default for new profiles), which paginates it in a WebView with
      * foliate-js. It applies to every format Librera converts to an .epub - epub, fb2, mobi, docx,
      * odt, md, rtf - and is read by
      * {@link org.ebookdroid.droids.mupdf.codec.PdfContext#openReflowable(String, String)} each time
      * a book is opened, so a book already on screen keeps the engine it was opened with.
      */
-    public int epubEngine = EPUB_ENGINE_MUPDF;
+    public int epubEngine = EPUB_ENGINE_FOLIATE;
     /**
      * Whether foliate-js is also given the base stylesheet asset ({@link
      * com.foobnix.pdf.info.model.BookCSS#userStyleCss}) on top of the rules BookCSS generates.
