@@ -1810,12 +1810,14 @@ public abstract class DocumentController {
                 @Override
                 public void run() {
                     boolean applied = false;
+                    boolean layoutChanged = false;
                     try {
                         if (!foliate.hasReaderSettingsChanged()) {
                             applied = true;
                         } else {
                             applied = foliate.applyReaderSettings();
                         }
+                        layoutChanged = applied && foliate.wasLastSettingsRepaginated();
                         if (applied) {
                             final int livePages = foliate.getPageCount(
                                     getBookWidth(), getBookHeight(), BookCSS.get().fontSizeSp);
@@ -1825,6 +1827,7 @@ public abstract class DocumentController {
                         LOG.e(e);
                     }
                     final boolean liveApplied = applied;
+                    final boolean liveLayoutChanged = layoutChanged;
                     new Handler(Looper.getMainLooper()).post(new Runnable() {
                         @Override
                         public void run() {
@@ -1832,7 +1835,7 @@ public abstract class DocumentController {
                                 return;
                             }
                             if (liveApplied) {
-                                refreshReaderSettings();
+                                refreshReaderSettings(liveLayoutChanged);
                                 return;
                             }
                             restartActivityNow();
@@ -1849,12 +1852,14 @@ public abstract class DocumentController {
                 @Override
                 public void run() {
                     boolean applied = false;
+                    boolean layoutChanged = false;
                     int restoredPage = -1;
                     try {
                         if (!mupdf.hasReaderSettingsChanged()) {
                             applied = true;
                         } else if (!mupdf.isReflowableText()) {
                             applied = mupdf.applyReaderSettings(getBookWidth(), getBookHeight());
+                            layoutChanged = applied && mupdf.wasLastSettingsReflowed();
                         } else {
                             final int oldPage = Math.max(1, getCurentPageFirst1());
                             final int oldCount = Math.max(1, getPageCount());
@@ -1863,6 +1868,7 @@ public abstract class DocumentController {
                             final String pageText = getBookmarkText();
                             final String location = getLocation();
                             applied = mupdf.applyReaderSettings(getBookWidth(), getBookHeight());
+                            layoutChanged = applied && mupdf.wasLastSettingsReflowed();
                             if (applied) {
                                 final int newCount = mupdf.getPageCount(
                                         getBookWidth(), getBookHeight(), BookCSS.get().fontSizeSp);
@@ -1878,6 +1884,7 @@ public abstract class DocumentController {
                         LOG.e(e);
                     }
                     final boolean liveApplied = applied;
+                    final boolean liveLayoutChanged = layoutChanged;
                     final int pageToRestore = restoredPage;
                     new Handler(Looper.getMainLooper()).post(new Runnable() {
                         @Override
@@ -1886,7 +1893,7 @@ public abstract class DocumentController {
                                 return;
                             }
                             if (liveApplied) {
-                                refreshReaderSettings();
+                                refreshReaderSettings(liveLayoutChanged);
                                 if (pageToRestore > 0) {
                                     onGoToPage(pageToRestore);
                                 }
@@ -1907,7 +1914,7 @@ public abstract class DocumentController {
 
         // Fixed-layout engines do not need a new document for reader chrome or paint settings.
         // Their controllers already know how to invalidate and redraw the visible pages.
-        refreshReaderSettings();
+        refreshReaderSettings(false);
     }
 
     /**
@@ -1915,8 +1922,15 @@ public abstract class DocumentController {
      * generation is part of the page-image cache key, so Glide cannot hand back a bitmap rendered
      * with the previous layout or paint settings.
      */
-    private void refreshReaderSettings() {
-        PageImageState.get().clearResouces();
+    private void refreshReaderSettings(final boolean layoutChanged) {
+        if (layoutChanged) {
+            // Page-indexed text/links are no longer valid after pagination changes. Stop speech
+            // before discarding those transient page caches; the open document itself stays alive.
+            TTSEngine.get().stop();
+            PageImageState.get().clearResouces();
+        } else {
+            PageImageState.get().invalidateImages();
+        }
         updateRendering();
     }
 

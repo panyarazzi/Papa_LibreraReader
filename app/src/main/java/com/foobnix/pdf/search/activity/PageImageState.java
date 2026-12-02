@@ -56,6 +56,11 @@ public class PageImageState {
      */
     public volatile int pagesGeneration;
 
+    /** Refreshes cached bitmaps while preserving page text, links and marks. */
+    public void invalidateImages() {
+        pagesGeneration++;
+    }
+
     public void clearResouces() {
         pagesGeneration++;
         selectedWords.clear();
