@@ -21,6 +21,41 @@ jobs:
     name: Build and Foliate instrumentation tests
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Gradle configures every product flavor even when only fdroidW is built.
+    # These non-F-Droid flavors need their local-only service keys to exist
+    # during configuration; empty CI values keep them out of this F-Droid build.
+    env:
+      ORG_GRADLE_PROJECT_pro_appGdriveKey: ""
+      ORG_GRADLE_PROJECT_librera_appGdriveKey: ""
+      ORG_GRADLE_PROJECT_librera_admobAppId: ""
+      ORG_GRADLE_PROJECT_librera_admobBannerId: ""
+      ORG_GRADLE_PROJECT_librera_admobFullId: ""
+      ORG_GRADLE_PROJECT_librera_admobRewardId: ""
+      ORG_GRADLE_PROJECT_pdf_classic_appGdriveKey: ""
+      ORG_GRADLE_PROJECT_pdf_classic_admobAppId: ""
+      ORG_GRADLE_PROJECT_pdf_classic_admobBannerId: ""
+      ORG_GRADLE_PROJECT_pdf_classic_admobFullId: ""
+      ORG_GRADLE_PROJECT_pdf_classic_admobRewardId: ""
+      ORG_GRADLE_PROJECT_ebooka_appGdriveKey: ""
+      ORG_GRADLE_PROJECT_ebooka_admobAppId: ""
+      ORG_GRADLE_PROJECT_ebooka_admobBannerId: ""
+      ORG_GRADLE_PROJECT_ebooka_admobFullId: ""
+      ORG_GRADLE_PROJECT_ebooka_admobRewardId: ""
+      ORG_GRADLE_PROJECT_pdf_v2_appGdriveKey: ""
+      ORG_GRADLE_PROJECT_pdf_v2_admobAppId: ""
+      ORG_GRADLE_PROJECT_pdf_v2_admobBannerId: ""
+      ORG_GRADLE_PROJECT_pdf_v2_admobFullId: ""
+      ORG_GRADLE_PROJECT_pdf_v2_admobRewardId: ""
+      ORG_GRADLE_PROJECT_tts_reader_appGdriveKey: ""
+      ORG_GRADLE_PROJECT_tts_reader_admobAppId: ""
+      ORG_GRADLE_PROJECT_tts_reader_admobBannerId: ""
+      ORG_GRADLE_PROJECT_tts_reader_admobFullId: ""
+      ORG_GRADLE_PROJECT_tts_reader_admobRewardId: ""
+      ORG_GRADLE_PROJECT_epub_reader_appGdriveKey: ""
+      ORG_GRADLE_PROJECT_epub_reader_admobAppId: ""
+      ORG_GRADLE_PROJECT_epub_reader_admobBannerId: ""
+      ORG_GRADLE_PROJECT_epub_reader_admobFullId: ""
+      ORG_GRADLE_PROJECT_epub_reader_admobRewardId: ""
 
     steps:
       - name: Check out source
