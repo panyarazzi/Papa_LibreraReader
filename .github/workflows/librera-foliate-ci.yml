@@ -47,7 +47,8 @@ jobs:
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
 
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-37"
+          # This project pins compileSdk 37.2 in libs.versions.toml.
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37.2"
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
